@@ -40,6 +40,11 @@ DEAD_END = _re.compile(r"/(login|logout|signin|sign-in|signup|register|account|c
 #   /@%7B/careers/@%7B/careers/...${ENFLAG}                                    (unrendered page templates)
 TEMPLATE = _re.compile(r"(\$\{|@\{|\{\{|<%|<\?|%7B%7B|@%7B|\$%7B|%3C%3F|%3C%25)", _re.I)
 DOMAIN_SEG = _re.compile(r"^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)*\.(com|org|net|in|co|me|io|gov|nic)$", _re.I)
+# A session id written into the path, a new one on every visit, makes every page look new for ever (2026-12-23:
+# erajyapatra.karnataka.gov.in, 17,705 fetches of 29 pages; apsac.ap.gov.in geonetwork):
+#   /(S(gmc3islqxfovseqevvexz4kd))/Default.aspx   (ASP.NET cookieless session; also A(...) and F(...) tickets)
+#   /catalog.search;jsessionid=EA07DC...           (Java servlet)
+PATH_SESSION = _re.compile(r"/\((?:[a-z]\([^()/]*\))+\)(?=/|$)|;jsessionid=[^/;]*", _re.I)
 MAX_BODY = int(os.environ.get("ARCHIVE_MAX_BODY_MB", "512")) << 20   # largest object a worker holds in memory
 START_RETRY_WAITS = (5, 15, 30)   # seconds before each retry of a start page that gave no answer
 MAX_DEPTH = 15          # path segments; real sites stay far below
@@ -91,10 +96,11 @@ PLAIN_CAP = 50          # a path that also exists WITHOUT a query: its query var
 
 def canon(u, host, doc=False):
     """One spelling per URL: start host's www/non-www form, no fragment, no junk parameters, sorted parameters, no '//'
-    in the path. None for a dead end (login, cart, search...), a filter combination, an unrendered template, or a
+    and no session id in the path. None for a dead end (login, cart, search...), a filter combination, an unrendered template, or a
     relative-link loop. doc=True: a document under a looped path is kept (some sites link their PDFs only that way and
     the server ignores the extra folders; capture_host fetches it once, see doc_key), and up to DOC_PARAMS parameters."""
     p = urlsplit(u)
+    p = p._replace(path=PATH_SESSION.sub("", p.path))
     if DEAD_END.search(p.path) or TEMPLATE.search(u) or excluded(p.hostname or host, p.path):
         return None
     if not doc and looped(p.path, host):
@@ -126,7 +132,7 @@ def links(base, html):
         p = urlsplit(u)
         if p.scheme not in ("http", "https"):
             continue
-        low = p.path.lower()
+        low = PATH_SESSION.sub("", p.path).lower()
         if low.endswith(DOC_EXT) or low.endswith("/linkclick.aspx"):
             docs.append(u)
         elif not low.endswith(SKIP):

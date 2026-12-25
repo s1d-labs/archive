@@ -72,3 +72,20 @@ def test_shop_noise_dropped():
 def test_science_mirror_excluded():
     assert canon("https://ibdc.dbt.gov.in/isda/ftp/mmCIF/uu/3uun.cif.gz", "ibdc.dbt.gov.in") is None
     assert canon("https://ibdc.dbt.gov.in/about-us", "ibdc.dbt.gov.in") is not None
+
+
+def test_session_id_in_the_path_is_one_page():
+    h = "erajyapatra.karnataka.gov.in"
+    a = canon("https://erajyapatra.karnataka.gov.in/(S(gmc3islqxfovseqevvexz4kd))/Default.aspx", h)
+    b = canon("https://erajyapatra.karnataka.gov.in/(S(1evy4gptq1jwoayrrdsgishw))/Default.aspx", h)
+    assert a == b == "https://erajyapatra.karnataka.gov.in/Default.aspx"
+    assert canon("https://erajyapatra.karnataka.gov.in/(S(gmc3islqxfovseqevvexz4kd))", h) == "https://erajyapatra.karnataka.gov.in/"
+    assert canon("https://x.gov.in/(A(abc)S(def)F(ghi))/a/b.aspx?id=7", "x.gov.in") == "https://x.gov.in/a/b.aspx?id=7"
+    assert (canon("http://apsac.ap.gov.in/geonetwork/srv/eng/catalog.search;jsessionid=EA07DCD5670436E93D3B9557CBC1A412", "apsac.ap.gov.in")
+            == "http://apsac.ap.gov.in/geonetwork/srv/eng/catalog.search")
+    # brackets that are not a session id stay
+    for u in ["https://x.gov.in/files/Annexure(1)/a", "https://x.gov.in/report(final)/b", "https://x.gov.in/a;v=2/b"]:
+        assert canon(u, "x.gov.in") == u, u
+    # a document keeps its type when a session id follows or comes before the file name
+    pages, docs = links("https://a.in/", b'<a href="/f/notice.pdf;jsessionid=AB12">n</a><a href="/(S(abc))/CM_Speech.pdf">s</a>')
+    assert not pages and [canon(d, "a.in", doc=True) for d in docs] == ["https://a.in/f/notice.pdf", "https://a.in/CM_Speech.pdf"]
