@@ -1,7 +1,7 @@
 # archive.s1d.me — a structured, versioned archive of the Indian republic's public data
 
 **Status:** plan, not yet building. Nothing is created or crawled until explicitly approved, phase by phase.
-**Decided inputs (owner):** capture runs on the GitHub runner pool (+ `geo="IN"` India servers for India-only hosts);
+**Decided inputs (owner):** capture runs on the GitHub runner pool (+ Indian proxies, `proxy="IN"`, for India-only hosts);
 object storage is a **new B2 bucket** (master key available at `/etc/scrape-hub/b2-admin.env`); public home is **archive.s1d.me**.
 
 ---
@@ -55,8 +55,8 @@ that enriches rows already captured; adding an **entity type** = a graph extensi
 1. **Object store (B2)** — every captured page and document, keyed by content hash (`raw/<sha256[:2]>/<sha256>`),
    immutable, deduplicated by content. One blob can be referenced by many captures (same PDF linked from many pages).
 2. **Archive index (Postgres on dev-vps-2, DB `archive`)** — the spine. Append-only capture log + derived tables.
-3. **Capture workers** — a **scrape-hub pool family** (`archive`). Reachable hosts on GitHub runners; India-only on
-   `geo="IN"` servers. Workers fetch, upload raw to B2 (hub-signed, per the existing storage model), and POST capture
+3. **Capture workers** — a **scrape-hub pool family** (`archive`). Reachable hosts on GitHub runners; India-only through
+   Indian proxies (`proxy="IN"`). Workers fetch, upload raw to B2 (hub-signed, per the existing storage model), and POST capture
    metadata to the archive index API. Workers never hold the corpus; they stream to B2.
 4. **Full-text search** — indexes captured text; powers archive.s1d.me.
 5. **Enrichers** — per-source parsers, OCR, entity resolution. Read blobs + index, write records/entities. Offline,
@@ -140,7 +140,7 @@ foundation and a usable archive; 3 scales it; 4–6 deepen it. 4–6 run continu
 
 ### Phase 3 — Scale capture to everything
 - **Goal:** the full host list captured, and kept being captured.
-- **Build:** rollout ranked by value (datarich): reachable via GitHub, India-only via `geo="IN"`; **pages first, then
+- **Build:** rollout ranked by value (datarich): reachable via GitHub, India-only via `proxy="IN"`; **pages first, then
   the documents pass** (the ~1 TB); storage tiering (hot index + B2 standard; cold rarely-touched); capacity/άcost
   dashboards (reuse the scrape-hub overview); the capture-all/publish-gated policy applied per source.
 - **How it runs:** continuous pool dispatch; rate ceilings per target; weighted to off-peak for sensitive systems.
@@ -199,7 +199,7 @@ foundation and a usable archive; 3 scales it; 4–6 deepen it. 4–6 run continu
 - **Legal/ethical:** public data, but respect each source's terms for the restrictive few (GeM-style); be a transparent,
   good-citizen crawler; a clear "who we are / why / how to contact" page on archive.s1d.me.
 - **Cost model:** B2 ≈ $6/TB/month storage + egress on download; documents are the cost driver (~1 TB). GitHub pool
-  minutes are free on public repos; India servers are owned. Budget alerts; cold tier for the long tail; records-first
+  minutes are free on public repos; Indian proxies are rented. Budget alerts; cold tier for the long tail; records-first
   keeps early cost tiny.
 - **Security:** archive index + serving as sandboxed units; B2 keys hub-signed (write) / scoped (read), never in
   runners; gated content behind auth; the capture pipeline cannot be used to reach internal services.
@@ -216,7 +216,7 @@ foundation and a usable archive; 3 scales it; 4–6 deepen it. 4–6 run continu
 - **Postgres:** new DB `archive` on dev-vps-2 (the work box), own role; analyst read-only grant optional.
 - **Serving:** archive.s1d.me via the dev-vps-2 tunnel (`86-tunnel-add.sh` + CNAME, with owner OK), a new sandboxed
   unit, its own login for gated views; add to statusd + boot-watchdog.
-- **Pool:** `archive` family on scrape-hub; reachable projects default, India-only projects `geo="IN"`; capture to the
+- **Pool:** `archive` family on scrape-hub; reachable projects default, India-only projects `proxy="IN"`; capture to the
   archive bucket (not a member bucket).
 - **Search engine:** start Postgres FTS; decision point for Meilisearch/OpenSearch at Phase 2→3 by volume.
 

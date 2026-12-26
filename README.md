@@ -12,5 +12,5 @@ parsing, OCR, entity resolution — layered on top, never blocks capture). One g
 - `archive/capture.py` — (Phase 1) the generic capture worker (fetch pages + documents, provenance).
 - `PLAN.md` — the full phase plan. Deployed by `~/setup/113-archive.sh`.
 
-Capture runs on the scrape-hub pool (GitHub runners + `geo="IN"` India servers). Storage: B2 bucket `s1d-archive`.
+Capture runs on the scrape-hub pool (GitHub runners; Indian proxies for sites that need them). Storage: B2 bucket `s1d-archive`.
 Everything is team-gated (nothing public yet); personal-data flags recorded for a possible future public layer.
